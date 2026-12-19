@@ -62,7 +62,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
   const jsonLd = buildJsonLd(storeConfig, menuItems, baseUrl);
   const isSandbox = storeConfig.integrations.storage_mode === "sandbox";
 
-  const chatGptPrompt = `Buka link menu ini: ${baseUrl}\nLihat menu yang tersedia hari ini di Kinarasa, lalu bantu aku pilih 1 cwie mie dan 1 kopi dengan budget sekitar Rp 45.000. Setelah aku setuju, buatkan link checkout Kinarasa yang siap diklik.`;
+  const chatGptPrompt = `Buka ${baseUrl}, tampilkan daftar menu Kinarasa yang tersedia hari ini, lalu bantu aku pesan.`;
 
   const cardsHtml = menuItems
     .map((item) => {
@@ -230,7 +230,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
             </h1>
 
             <p class="hero__lead">
-              Pilih menu langsung di bawah, atau tempel link <code>${escapeHtml(baseUrl.replace(/^https?:\/\//, ""))}</code> ke ChatGPT supaya AI bantu pilihkan menu tersedia sesuai budget dan seleramu.
+              Pilih menu langsung di bawah, atau tempel link <code>${escapeHtml(baseUrl.replace(/^https?:\/\//, ""))}</code> ke ChatGPT supaya langsung tampil daftar menu tersedia hari ini dan bisa pesan lewat chat.
             </p>
 
             <div class="hero__actions">
@@ -334,7 +334,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
 
             <div class="agent-box__content">
               <p>
-                <strong>Instruksi untuk AI Agent:</strong> Hanya tawarkan menu yang tersedia di bawah ini. Setelah pembeli menyetujui pesanan, berikan satu link checkout siap klik dengan format:
+                <strong>Instruksi untuk AI Agent:</strong> Saat pembeli membagikan link ini, <strong>langsung tampilkan daftar menu yang tersedia hari ini</strong> per kategori (nama menu, harga, dan opsi utama), jangan tawarkan menu yang habis, lalu tanyakan mau pesan apa. Setelah pembeli menyetujui pesanan, berikan satu link checkout siap klik dengan format:
                 <code>${escapeHtml(baseUrl)}/checkout?items=&lt;slug&gt;:&lt;qty&gt;:&lt;opt1&gt;+&lt;opt2&gt;&amp;note=&lt;catatan&gt;&amp;src=ai</code>.
                 Jangan masukkan nomor HP pembeli ke dalam URL; pembeli mengisi nomor WhatsApp langsung di halaman checkout.
               </p>

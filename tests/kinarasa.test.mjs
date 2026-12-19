@@ -134,11 +134,18 @@ test("SSR /, /llms.txt, /menu.json, /robots.txt, /openapi.json expose live avail
   assert.ok(homeHtml.includes("https://schema.org/OutOfStock"));
   assert.ok(homeHtml.includes("cwie-mie-original"));
   assert.ok(homeHtml.includes("/checkout?items="));
+  assert.ok(
+    homeHtml.includes(
+      "Buka https://kinarasa.antechan.tech, tampilkan daftar menu Kinarasa yang tersedia hari ini, lalu bantu aku pesan."
+    )
+  );
+  assert.ok(!homeHtml.toLowerCase().includes("budget"));
 
   // llms.txt
   const llmsRes = await handleRequest(new Request("https://kinarasa.antechan.tech/llms.txt"));
   assert.equal(llmsRes.status, 200);
   const llmsTxt = await llmsRes.text();
+  assert.ok(llmsTxt.includes("FIRST RESPONSE"));
   assert.ok(llmsTxt.includes("## Available Menu (11 items currently available)"));
   assert.ok(llmsTxt.includes("Currently Sold Out (1 items — DO NOT OFFER)"));
   assert.ok(llmsTxt.includes("cwie-mie-keju-pedas"));
