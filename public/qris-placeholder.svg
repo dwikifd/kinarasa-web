@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 320" role="img" aria-label="QRIS Statis Kinarasa Placeholder">
+  <rect width="280" height="320" rx="20" fill="#FFFFFF" stroke="#EBDED3" stroke-width="2" />
+  <rect x="16" y="16" width="248" height="44" rx="12" fill="#F7E2D6" />
+  <text x="140" y="36" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#2D231E">QRIS STATIS · KINARASA</text>
+  <text x="140" y="51" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#6E5E55">Placeholder PoC — ganti dengan QRIS asli</text>
+
+  <!-- Stylized QR finder & pattern placeholder -->
+  <g transform="translate(50, 78)" fill="#2D231E">
+    <rect x="0" y="0" width="52" height="52" rx="6" fill="none" stroke="#2D231E" stroke-width="6" />
+    <rect x="14" y="14" width="24" height="24" rx="3" />
+
+    <rect x="128" y="0" width="52" height="52" rx="6" fill="none" stroke="#2D231E" stroke-width="6" />
+    <rect x="142" y="14" width="24" height="24" rx="3" />
+
+    <rect x="0" y="128" width="52" height="52" rx="6" fill="none" stroke="#2D231E" stroke-width="6" />
+    <rect x="14" y="142" width="24" height="24" rx="3" />
+
+    <rect x="68" y="8" width="12" height="12" rx="2" />
+    <rect x="92" y="8" width="12" height="24" rx="2" />
+    <rect x="68" y="34" width="12" height="24" rx="2" />
+    <rect x="8" y="68" width="24" height="12" rx="2" />
+    <rect x="44" y="68" width="16" height="16" rx="2" />
+    <rect x="74" y="70" width="32" height="32" rx="6" fill="#C96949" />
+    <text x="90" y="91" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">K</text>
+    <rect x="122" y="68" width="16" height="12" rx="2" />
+    <rect x="150" y="68" width="24" height="12" rx="2" />
+    <rect x="16" y="96" width="16" height="16" rx="2" />
+    <rect x="44" y="96" width="12" height="20" rx="2" />
+    <rect x="120" y="96" width="24" height="14" rx="2" />
+    <rect x="156" y="94" width="18" height="22" rx="2" />
+    <rect x="68" y="120" width="14" height="24" rx="2" />
+    <rect x="96" y="120" width="22" height="12" rx="2" />
+    <rect x="132" y="124" width="16" height="20" rx="2" />
+    <rect x="160" y="128" width="18" height="16" rx="2" />
+    <rect x="70" y="156" width="24" height="18" rx="2" />
+    <rect x="108" y="148" width="14" height="26" rx="2" />
+    <rect x="136" y="158" width="38" height="16" rx="2" />
+  </g>
+
+  <rect x="28" y="274" width="224" height="28" rx="8" fill="#DFECE1" />
+  <text x="140" y="292" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#2E553B">Upload QRIS asli ke public/assets/</text>
+</svg>

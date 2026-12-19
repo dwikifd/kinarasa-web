@@ -1,0 +1,8 @@
+name = "kinarasa-web"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[vars]
+STORE_BASE_URL = "https://kinarasa.antechan.tech"
+STORE_OPEN_HOUR = "10"
+STORE_CLOSE_HOUR = "21"
