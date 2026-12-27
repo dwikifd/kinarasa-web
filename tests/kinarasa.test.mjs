@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 import { SAMPLE_MENU } from "../src/data/sample-menu.js";
 import { normalizeMenuList } from "../src/core/menu.js";
-import { buildAiShoppingPrompt } from "../src/core/checkout-url.js";
+import { buildAiShoppingPrompt, buildCheckoutUrl } from "../src/core/checkout-url.js";
 import {
   parseCheckoutItemsParam,
   serializeCheckoutItemsParam,
@@ -546,6 +546,93 @@ test("MCP initialize, tools/list, tools/call, and CORS preflight", async () => {
   const statusPayload = await statusCall.json();
   assert.equal(statusPayload.result.structuredContent.ok, true);
   assert.equal(statusPayload.result.structuredContent.order.customer_wa, undefined);
+});
+
+test("one-fetch guide scopes choices and defaults to each available item", async () => {
+  clearMenuCache();
+  const res = await handleRequest(new Request("https://shop.test/llms.txt"));
+  const guide = await res.text();
+  assert.match(guide, /single snapshot without further browsing or tool calls/i);
+  assert.match(guide, /only after approval, return exactly one clickable checkout link/i);
+  assert.match(guide, /src value from the buyer's prompt/i);
+  assert.match(guide, /never include a phone number or address/i);
+  assert.doesNotMatch(guide, /src=ai|prefer quoting/i);
+  const [instructions, optional] = guide.split("only if the buyer explicitly allows extra requests");
+  assert.doesNotMatch(instructions, /\/api\/quote|quote_cart|build_checkout_link/);
+  assert.match(optional, /POST \/api\/quote or MCP quote_cart/);
+
+  const available = guide.split("## Available Menu")[1].split("## Currently Sold Out")[0];
+  assert.doesNotMatch(available, /cwie-mie-keju-pedas/);
+  const entries = available.split("\n- **");
+  for (const slug of ["cwie-mie-bakso", "cwie-mie-jamur"]) {
+    const noodles = entries.find((entry) => entry.includes(`slug: \`${slug}\``));
+    assert.match(noodles, /`pedas-sedang` \(Pedas Sedang, gratis, default\)/);
+    assert.match(noodles, /`kuah-pisah` \(Kuah Pisah, gratis, default\)/);
+    assert.match(noodles, /`extra-pedas` .*?\+Rp 2\.000/);
+  }
+  const coffee = entries.find((entry) => entry.includes("slug: `americano`"));
+  assert.match(coffee, /`iced` \(Iced \(Dingin\), gratis, default\)/);
+  assert.match(coffee, /`reguler` \(Reguler \(12oz\), gratis, default\)/);
+  assert.match(coffee, /`normal-sugar` \(Normal Sugar, gratis, default\)/);
+  assert.match(coffee, /`no-sugar` \(No Sugar, gratis\)/);
+  assert.doesNotMatch(coffee, /normal-ice|less-ice|oat-milk/);
+});
+
+test("picker prompts and the one-fetch URL template prefill a revalidated pickup cart", async () => {
+  clearMenuCache();
+  const base = "https://shop.test";
+  const home = await (await handleRequest(new Request(base))).text();
+  assert.match(home, /id="simulate-ai-link"[^>]*src=chatgpt"/);
+  const items = [
+    { slug: "cwie-mie-bakso", qty: 1, options: ["pedas-sedang", "kuah-pisah"] },
+    { slug: "cwie-mie-jamur", qty: 1, options: ["pedas-sedang", "kuah-pisah"] },
+    { slug: "americano", qty: 1, options: ["iced", "reguler", "no-sugar"] },
+  ];
+
+  const defaults = quoteOrder(items.map(({ slug }) => ({ slug, qty: 1 })), LIVE_MENU);
+  assert.deepEqual(defaults.items.map((item) => item.option_ids), [
+    ["pedas-sedang", "kuah-pisah"],
+    ["pedas-sedang", "kuah-pisah"],
+    ["iced", "reguler", "normal-sugar"],
+  ]);
+
+  const picker = new Map(
+    [...home.matchAll(/data-ai-id="([^"]+)"[^>]*data-ai-prompt="([^"]+)"/g)]
+      .map(([, id, prompt]) => [id, prompt])
+  );
+  for (const provider of ["chatgpt", "gemini", "meta", "claude", "perplexity"]) {
+    const prompt = picker.get(provider);
+    assert.equal(prompt, buildAiShoppingPrompt(base, provider));
+    assert.match(prompt, /tanpa browsing tambahan/);
+    const [, guideUrl] = prompt.match(/(https:\/\/\S+\/llms\.txt)/);
+    const [, source] = prompt.match(/src=(\w+)/);
+    assert.equal(source, provider);
+
+    // Fill the template from the one guide response, without calling quote or MCP.
+    const guide = await (await handleRequest(new Request(guideUrl))).text();
+    const [template] = guide.match(/https:\/\/\S+\/checkout\?\S+/);
+    const link = template
+      .replace("{items}", serializeCheckoutItemsParam(items))
+      .replace("{fulfillment}", "pickup")
+      .replace("{source}", source);
+    assert.equal(link, buildCheckoutUrl({ baseUrl: base, items, fulfillment: "pickup", source }));
+    assert.deepEqual([...new URL(link).searchParams.keys()], ["items", "fulfillment", "src"]);
+
+    const checkout = await handleRequest(new Request(link));
+    assert.equal(checkout.status, 200);
+    const html = await checkout.text();
+    const [, json] = html.match(/id="kinarasa-checkout-bootstrap"[^>]*>(.*?)<\/script>/);
+    const data = JSON.parse(json);
+    assert.equal(data.source, provider);
+    assert.equal(data.initialFulfillment, "pickup");
+    assert.equal(data.initialNote, "");
+    assert.deepEqual(
+      data.initialItems.map(({ slug, qty, option_ids }) => ({ slug, qty, options: option_ids })),
+      items
+    );
+    assert.match(html, /id="checkout-subtotal">Rp 61\.000</);
+    assert.doesNotMatch(html, /Beberapa item disesuaikan/);
+  }
 });
 
 test("checkout supports fulfillment prefill and AI source banner", async () => {

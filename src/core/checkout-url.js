@@ -61,10 +61,10 @@ export function buildAiShoppingPrompt(baseUrl, source = "ai") {
   const origin = String(baseUrl || "").replace(/\/+$/, "");
   const src = normalizeCheckoutSource(source, "ai");
   return [
-    `Buka ${origin}/llms.txt sekarang.`,
-    "Langsung tampilkan daftar menu Kinarasa yang tersedia hari ini (nama, harga, opsi) tanpa browsing tambahan.",
-    "Bantu aku pesan di chat ini.",
-    `Setelah aku setuju, berikan 1 link checkout siap klik dengan src=${src}.`,
+    `Buka ${origin}/llms.txt sekali saja.`,
+    "Langsung tampilkan semua menu Kinarasa yang tersedia (nama, harga, opsi per item) tanpa browsing tambahan.",
+    "Bantu aku pilih pesanan dan konfirmasi subtotal di chat ini.",
+    `Setelah aku setuju, berikan tepat 1 link checkout siap klik dengan src=${src}.`,
     "Jangan masukkan nomor HP atau alamat ke URL checkout.",
   ].join(" ");
 }

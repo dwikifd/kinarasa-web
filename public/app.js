@@ -162,6 +162,7 @@
       ? Array.prototype.slice.call(aiPicker.querySelectorAll("[data-ai-id]"))
       : [];
     var launchAiBtn = document.getElementById("launch-ai-btn");
+    var simulateAiLink = document.getElementById("simulate-ai-link");
     var aiLaunchNote = document.getElementById("ai-launch-note");
     var selectedAi = {
       id: "chatgpt",
@@ -431,6 +432,11 @@
       if (launchAiBtn) {
         launchAiBtn.setAttribute("href", next.href);
         launchAiBtn.textContent = "Buka di " + next.label;
+      }
+      if (simulateAiLink) {
+        var url = new URL(simulateAiLink.href);
+        url.searchParams.set("src", next.id);
+        simulateAiLink.href = url.href;
       }
       if (aiLaunchNote) {
         if (next.copyFirst) {

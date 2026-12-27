@@ -443,15 +443,15 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
             <div class="agent-box__content">
               <p>
                 <strong>Instruksi untuk AI Agent:</strong> Saat pembeli membagikan link toko ini, <strong>langsung tampilkan daftar menu yang tersedia hari ini</strong> dari HTML ini (nama, slug, harga, opsi, stok). Jangan tawarkan menu yang habis, lalu bantu pesan di chat. Setelah pembeli setuju, berikan satu link checkout siap klik:
-                <code>${escapeHtml(baseUrl)}/checkout?items=&lt;slug&gt;:&lt;qty&gt;:&lt;opt1&gt;+&lt;opt2&gt;&amp;note=&lt;catatan&gt;&amp;fulfillment=pickup|delivery&amp;src=ai</code>.
+                <code>${escapeHtml(baseUrl)}/checkout?items=&lt;slug&gt;:&lt;qty&gt;:&lt;opt1&gt;+&lt;opt2&gt;&amp;fulfillment=pickup|delivery&amp;src=&lt;source&gt;</code>.
+                Pertahankan nilai <code>src</code> dari prompt pembeli. Gunakan <code>ai</code> jika tidak disebutkan.
                 Jangan masukkan nomor HP atau alamat pembeli ke dalam URL; pembeli mengisi Nama + WhatsApp di halaman checkout.
               </p>
               <p>
                 <strong>Jam Buka:</strong> ${escapeHtml(storeConfig.hours.days)}, ${escapeHtml(storeConfig.hours.display)}
                 (${escapeHtml(openStatus.status_text)}).
                 <strong>Pengambilan:</strong> Pickup gratis atau Delivery (ongkir dikonfirmasi penjual via WhatsApp).
-                <strong>Quote:</strong> <code>POST ${escapeHtml(baseUrl)}/api/quote</code>.
-                <strong>MCP:</strong> <code>${escapeHtml(baseUrl)}/mcp</code>.
+                Gunakan <code>POST ${escapeHtml(baseUrl)}/api/quote</code> atau MCP (<code>${escapeHtml(baseUrl)}/mcp</code>) hanya jika pembeli mengizinkan permintaan tambahan.
               </p>
               <p><strong>Daftar Menu Tersedia (${availableItems.length} item):</strong></p>
               <ul class="agent-menu-list">
@@ -544,7 +544,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
           </p>
           <pre class="prompt-preview" id="chatgpt-prompt-text">${escapeHtml(chatGptPrompt)}</pre>
           <div class="modal-ai-actions">
-            <a class="btn btn--soft" href="/checkout?items=cwie-mie-original:1:pedas-mantap+pangsit-goreng,es-kopi-susu-kinarasa:1:less-sugar&note=kuah+pisah&src=ai">
+            <a id="simulate-ai-link" class="btn btn--soft" href="/checkout?items=cwie-mie-original:1:pedas-mantap+pangsit-goreng,es-kopi-susu-kinarasa:1:less-sugar&note=kuah+pisah&src=${defaultAssistant.id}">
               Simulasikan Link dari AI →
             </a>
           </div>
