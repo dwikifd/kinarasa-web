@@ -134,11 +134,12 @@ test("SSR /, /llms.txt, /menu.json, /robots.txt, /openapi.json expose live avail
   assert.ok(homeHtml.includes("https://schema.org/OutOfStock"));
   assert.ok(homeHtml.includes("cwie-mie-original"));
   assert.ok(homeHtml.includes("/checkout?items="));
-  assert.ok(
-    homeHtml.includes(
-      "Buka https://kinarasa.antechan.tech, tampilkan daftar menu Kinarasa yang tersedia hari ini, lalu bantu aku pesan."
-    )
-  );
+  assert.ok(homeHtml.includes("https://kinarasa.antechan.tech/llms.txt"));
+  assert.ok(homeHtml.includes("Pesan lewat AI"));
+  assert.ok(homeHtml.includes("OrderAction"));
+  assert.ok(homeHtml.includes('href="/llms.txt"'));
+  assert.ok(homeHtml.includes("cwie-mie-original"));
+  assert.ok(homeHtml.includes("pedas-mantap"));
   assert.ok(!homeHtml.toLowerCase().includes("budget"));
 
   // llms.txt
@@ -165,6 +166,10 @@ test("SSR /, /llms.txt, /menu.json, /robots.txt, /openapi.json expose live avail
   const robotsTxt = await robotsRes.text();
   assert.ok(robotsTxt.includes("User-agent: ChatGPT-User"));
   assert.ok(robotsTxt.includes("User-agent: OAI-SearchBot"));
+  assert.ok(robotsTxt.includes("User-agent: Google-Extended"));
+  assert.ok(robotsTxt.includes("User-agent: Meta-ExternalFetcher"));
+  assert.ok(robotsTxt.includes("Sitemap: https://kinarasa.antechan.tech/sitemap.xml"));
+  assert.ok(robotsTxt.includes("/mcp"));
 
   // openapi.json
   const apiSpecRes = await handleRequest(new Request("https://kinarasa.antechan.tech/openapi.json"));
@@ -172,6 +177,342 @@ test("SSR /, /llms.txt, /menu.json, /robots.txt, /openapi.json expose live avail
   const spec = await apiSpecRes.json();
   assert.equal(spec.openapi, "3.1.0");
   assert.ok(spec.paths["/api/orders"].post);
+  assert.ok(spec.paths["/api/quote"].post);
+  assert.ok(spec.paths["/api/orders/{order_code}"].get);
+});
+
+test("HEAD on GET routes returns 200 with empty body and matching content-type", async () => {
+  clearMenuCache();
+  const paths = [
+    "/",
+    "/llms.txt",
+    "/llms-full.txt",
+    "/menu.json",
+    "/api/menu",
+    "/openapi.json",
+    "/checkout",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/.well-known/agent-card.json",
+    "/api/health",
+  ];
+
+  for (const path of paths) {
+    const getRes = await handleRequest(new Request(`https://kinarasa.antechan.tech${path}`));
+    const headRes = await handleRequest(
+      new Request(`https://kinarasa.antechan.tech${path}`, { method: "HEAD" })
+    );
+    assert.equal(getRes.status, 200, `GET ${path}`);
+    assert.equal(headRes.status, 200, `HEAD ${path}`);
+    assert.equal(headRes.headers.get("Content-Type"), getRes.headers.get("Content-Type"));
+    assert.equal(await headRes.text(), "");
+    assert.ok(Number(headRes.headers.get("Content-Length")) > 0, `HEAD ${path} content-length`);
+  }
+});
+
+test("GET / negotiates llms.txt when Accept prefers text/markdown or text/plain", async () => {
+  clearMenuCache();
+
+  const htmlRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/", {
+      headers: { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" },
+    })
+  );
+  assert.equal(htmlRes.status, 200);
+  assert.match(htmlRes.headers.get("Content-Type"), /text\/html/);
+  assert.equal(htmlRes.headers.get("Vary"), "Accept");
+
+  const mdRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/", {
+      headers: { Accept: "text/markdown" },
+    })
+  );
+  assert.equal(mdRes.status, 200);
+  assert.match(mdRes.headers.get("Content-Type"), /text\/markdown/);
+  assert.equal(mdRes.headers.get("Vary"), "Accept");
+  const mdBody = await mdRes.text();
+  assert.ok(mdBody.includes("FIRST RESPONSE"));
+  assert.ok(mdBody.includes("cwie-mie-original"));
+
+  const plainRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/", {
+      headers: { Accept: "text/plain" },
+    })
+  );
+  assert.match(plainRes.headers.get("Content-Type"), /text\/plain/);
+  assert.ok((await plainRes.text()).includes("Available Menu"));
+});
+
+test("discovery files, JSON-LD OrderAction, quote API, and sanitized order status", async () => {
+  clearMenuCache();
+
+  const fullRes = await handleRequest(new Request("https://kinarasa.antechan.tech/llms-full.txt"));
+  assert.equal(fullRes.status, 200);
+  const fullTxt = await fullRes.text();
+  assert.ok(fullTxt.includes("/mcp"));
+  assert.ok(fullTxt.includes("/api/quote"));
+  assert.ok(fullTxt.includes("/api/orders"));
+  assert.ok(fullTxt.includes("cwie-mie-original"));
+
+  const sitemapRes = await handleRequest(new Request("https://kinarasa.antechan.tech/sitemap.xml"));
+  assert.equal(sitemapRes.status, 200);
+  const sitemapXml = await sitemapRes.text();
+  assert.ok(sitemapXml.includes("https://kinarasa.antechan.tech/llms.txt"));
+  assert.ok(sitemapXml.includes("https://kinarasa.antechan.tech/mcp"));
+
+  const cardRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/.well-known/agent-card.json")
+  );
+  assert.equal(cardRes.status, 200);
+  const card = await cardRes.json();
+  assert.equal(card.name.includes("Kinarasa"), true);
+  assert.ok(Array.isArray(card.skills) && card.skills.length > 0);
+
+  const homeHtml = await (
+    await handleRequest(new Request("https://kinarasa.antechan.tech/"))
+  ).text();
+  assert.ok(homeHtml.includes('"@type":"OrderAction"') || homeHtml.includes('"@type": "OrderAction"'));
+  assert.ok(homeHtml.includes("/checkout?items="));
+  assert.ok(homeHtml.includes("MenuItem"));
+
+  const badQuote = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/api/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: [{ slug: "cwie-mie-keju-pedas", qty: 1 }] }),
+    })
+  );
+  assert.equal(badQuote.status, 400);
+
+  const quoteRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/api/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          { slug: "cwie-mie-original", qty: 1, options: ["pedas-mantap", "pangsit-goreng"] },
+          { slug: "es-kopi-susu-kinarasa", qty: 1, options: ["less-sugar"] },
+        ],
+        fulfillment: "delivery",
+        source: "gemini",
+        note: "kuah pisah",
+      }),
+    })
+  );
+  assert.equal(quoteRes.status, 200);
+  const quote = await quoteRes.json();
+  assert.equal(quote.ok, true);
+  assert.equal(quote.subtotal, 40000);
+  assert.ok(quote.checkout_url.includes("/checkout?"));
+  assert.ok(quote.checkout_url.includes("src=gemini"));
+  assert.ok(quote.checkout_url.includes("fulfillment=delivery"));
+  assert.ok(!quote.checkout_url.includes("0812"));
+
+  const createdRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customer_name: "Sinta",
+        customer_wa: "081298761111",
+        fulfillment: "pickup",
+        items: [{ slug: "americano", qty: 1, options: ["hot"] }],
+        source: "mcp",
+      }),
+    })
+  );
+  assert.equal(createdRes.status, 201);
+  const created = await createdRes.json();
+
+  const statusRes = await handleRequest(
+    new Request(`https://kinarasa.antechan.tech/api/orders/${created.order.order_code}`)
+  );
+  assert.equal(statusRes.status, 200);
+  const statusPayload = await statusRes.json();
+  assert.equal(statusPayload.ok, true);
+  assert.equal(statusPayload.order.order_code, created.order.order_code);
+  assert.equal(statusPayload.order.status, "Menunggu bayar");
+  assert.equal(statusPayload.order.customer_wa, undefined);
+  assert.equal(statusPayload.order.address, undefined);
+  assert.ok(!JSON.stringify(statusPayload).includes("6281298761111"));
+});
+
+test("MCP initialize, tools/list, tools/call, and CORS preflight", async () => {
+  clearMenuCache();
+
+  const preflight = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", { method: "OPTIONS" })
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "*");
+
+  const initRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "test-client", version: "1.0.0" },
+        },
+      }),
+    })
+  );
+  assert.equal(initRes.status, 200);
+  const initPayload = await initRes.json();
+  assert.equal(initPayload.result.serverInfo.name, "kinarasa-mcp");
+  assert.ok(initPayload.result.capabilities.tools);
+
+  const initializedNote = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    })
+  );
+  assert.equal(initializedNote.status, 202);
+
+  const listRes = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+    })
+  );
+  const listPayload = await listRes.json();
+  const toolNames = listPayload.result.tools.map((tool) => tool.name);
+  assert.deepEqual(toolNames, [
+    "get_menu",
+    "quote_cart",
+    "build_checkout_link",
+    "create_order",
+    "get_order_status",
+  ]);
+
+  const menuCall = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "get_menu", arguments: { available_only: true } },
+      }),
+    })
+  );
+  const menuPayload = await menuCall.json();
+  assert.equal(menuPayload.result.isError, false);
+  assert.equal(menuPayload.result.structuredContent.items.length, 11);
+
+  const quoteCall = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: {
+          name: "quote_cart",
+          arguments: {
+            items: [{ slug: "paket-mie-kopi", qty: 1, options: ["pedas-sedang", "less-sugar"] }],
+            fulfillment: "pickup",
+          },
+        },
+      }),
+    })
+  );
+  const quotePayload = await quoteCall.json();
+  assert.equal(quotePayload.result.structuredContent.ok, true);
+  assert.ok(quotePayload.result.structuredContent.checkout_url.includes("src=mcp"));
+
+  const linkCall = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 5,
+        method: "tools/call",
+        params: {
+          name: "build_checkout_link",
+          arguments: {
+            items: [{ slug: "cwie-mie-original", qty: 2, options: ["pedas-mantap"] }],
+          },
+        },
+      }),
+    })
+  );
+  const linkPayload = await linkCall.json();
+  assert.equal(linkPayload.result.structuredContent.ok, true);
+  assert.ok(linkPayload.result.structuredContent.checkout_url.includes("cwie-mie-original:2"));
+
+  const createCall = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 6,
+        method: "tools/call",
+        params: {
+          name: "create_order",
+          arguments: {
+            customer_name: "Raka",
+            customer_wa: "081234567890",
+            items: [{ slug: "pangsit-goreng-porsi", qty: 1 }],
+          },
+        },
+      }),
+    })
+  );
+  const createPayload = await createCall.json();
+  assert.equal(createPayload.result.structuredContent.ok, true);
+  assert.ok(createPayload.result.structuredContent.order_code.startsWith("KNR-"));
+  assert.ok(createPayload.result.structuredContent.wa_url.startsWith("https://wa.me/"));
+
+  const statusCall = await handleRequest(
+    new Request("https://kinarasa.antechan.tech/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: {
+          name: "get_order_status",
+          arguments: { order_code: createPayload.result.structuredContent.order_code },
+        },
+      }),
+    })
+  );
+  const statusPayload = await statusCall.json();
+  assert.equal(statusPayload.result.structuredContent.ok, true);
+  assert.equal(statusPayload.result.structuredContent.order.customer_wa, undefined);
+});
+
+test("checkout supports fulfillment prefill and AI source banner", async () => {
+  clearMenuCache();
+  const checkoutRes = await handleRequest(
+    new Request(
+      "https://kinarasa.antechan.tech/checkout?items=cwie-mie-original:1:pedas-mantap&fulfillment=delivery&src=gemini"
+    )
+  );
+  assert.equal(checkoutRes.status, 200);
+  const html = await checkoutRes.text();
+  assert.ok(html.includes('id="ai-checkout-banner"'));
+  assert.ok(html.includes("Gemini"));
+  assert.ok(html.includes("Nama"));
+  assert.ok(html.includes("WhatsApp"));
+  assert.match(html, /name="fulfillment" value="delivery" checked/);
 });
 
 test("Checkout SSR & POST /api/orders + Sandbox Seller Sheet end-to-end flow", async () => {

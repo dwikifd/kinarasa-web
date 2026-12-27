@@ -116,6 +116,33 @@ export function createStorageAdapter(storeConfig, hooks = {}) {
     };
   }
 
+  async function getOrder(orderCode) {
+    const code = String(orderCode || "").trim();
+    if (!code) return null;
+
+    if (mode === "google_sheets") {
+      try {
+        const url = new URL(webhookUrl);
+        url.searchParams.set("action", "order");
+        url.searchParams.set("code", code);
+        if (secret) url.searchParams.set("secret", secret);
+        const response = await fetch(url.toString(), {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        if (!payload || payload.ok === false || !payload.order) return null;
+        return payload.order;
+      } catch {
+        return null;
+      }
+    }
+
+    const orders = await listSandboxOrders();
+    return orders.find((order) => order.order_code === code) || null;
+  }
+
   async function listSandboxOrders() {
     if (typeof hooks.loadSandboxOrders === "function") {
       return hooks.loadSandboxOrders();
@@ -140,6 +167,7 @@ export function createStorageAdapter(storeConfig, hooks = {}) {
     mode,
     getMenu,
     createOrder,
+    getOrder,
     listSandboxOrders,
     updateSandboxOrderStatus,
   };

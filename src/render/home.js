@@ -6,10 +6,12 @@
  */
 
 import { formatRupiah, getStoreOpenStatus, groupMenuByCategory } from "../core/menu.js";
+import { buildAiShoppingPrompt } from "../core/checkout-url.js";
 import { escapeHtml, safeJsonForScript } from "./escape.js";
 
 function buildJsonLd(storeConfig, menuItems, baseUrl) {
   const grouped = groupMenuByCategory(menuItems);
+  const checkoutTemplate = `${baseUrl}/checkout?items={slug}:{qty}:{opt1}+{opt2}&note={note}&fulfillment={fulfillment}&src=ai`;
   return {
     "@context": "https://schema.org",
     "@type": "Restaurant",
@@ -19,15 +21,32 @@ function buildJsonLd(storeConfig, menuItems, baseUrl) {
     servesCuisine: ["Indonesian", "Cwie Mie", "Coffee"],
     priceRange: "Rp 14.000 - Rp 35.000",
     openingHours: `Mo-Su ${String(storeConfig.hours.open_hour).padStart(2, "0")}:00-${String(storeConfig.hours.close_hour).padStart(2, "0")}:00`,
+    potentialAction: {
+      "@type": "OrderAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: checkoutTemplate,
+        actionPlatform: [
+          "http://schema.org/DesktopWebPlatform",
+          "http://schema.org/MobileWebPlatform",
+        ],
+      },
+      deliveryMethod: [
+        "http://purl.org/goodrelations/v1#DeliveryModePickUp",
+        "http://purl.org/goodrelations/v1#DeliveryModeOwnFleet",
+      ],
+    },
     hasMenu: {
       "@type": "Menu",
       name: `Menu ${storeConfig.name}`,
+      url: `${baseUrl}/menu.json`,
       hasMenuSection: grouped.map((section) => ({
         "@type": "MenuSection",
         name: section.category,
         hasMenuItem: section.items.map((item) => ({
           "@type": "MenuItem",
           identifier: item.slug,
+          sku: item.slug,
           name: item.name,
           description: item.description,
           image: item.image_url.startsWith("http") ? item.image_url : `${baseUrl}${item.image_url}`,
@@ -38,6 +57,7 @@ function buildJsonLd(storeConfig, menuItems, baseUrl) {
             availability: item.available
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
+            url: `${baseUrl}/checkout?items=${encodeURIComponent(item.slug)}:1&src=ai`,
           },
         })),
       })),
@@ -62,7 +82,35 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
   const jsonLd = buildJsonLd(storeConfig, menuItems, baseUrl);
   const isSandbox = storeConfig.integrations.storage_mode === "sandbox";
 
-  const chatGptPrompt = `Buka ${baseUrl}, tampilkan daftar menu Kinarasa yang tersedia hari ini, lalu bantu aku pesan.`;
+  const chatGptPrompt = buildAiShoppingPrompt(baseUrl, "chatgpt");
+  const aiAssistants = [
+    {
+      id: "chatgpt",
+      label: "ChatGPT",
+      href: `https://chatgpt.com/?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "chatgpt"))}`,
+    },
+    {
+      id: "claude",
+      label: "Claude",
+      href: `https://claude.ai/new?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "claude"))}`,
+    },
+    {
+      id: "perplexity",
+      label: "Perplexity",
+      href: `https://www.perplexity.ai/search?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "perplexity"))}`,
+    },
+    {
+      id: "gemini",
+      label: "Gemini",
+      href: "https://gemini.google.com/app",
+      copyPrompt: buildAiShoppingPrompt(baseUrl, "gemini"),
+    },
+    {
+      id: "meta",
+      label: "Meta AI",
+      copyPrompt: buildAiShoppingPrompt(baseUrl, "meta"),
+    },
+  ];
 
   const cardsHtml = menuItems
     .map((item) => {
@@ -84,6 +132,8 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
           data-category="${escapeHtml(item.category)}"
           data-available="${item.available ? "true" : "false"}"
           data-slug="${escapeHtml(item.slug)}"
+          data-price="${item.price}"
+          data-stock="${item.available ? "in_stock" : "sold_out"}"
         >
           <div class="menu-card__media">
             <img
@@ -125,13 +175,26 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
     .map((item) => {
       const opts = (item.option_groups || [])
         .map((g) => {
+          const req = g.required ? "wajib" : "opsional";
           const choices = g.choices
-            .map((c) => `${c.id}${c.price_delta > 0 ? ` (+${c.price_delta})` : ""}`)
+            .map((c) => `${c.id}${c.price_delta > 0 ? ` (+${c.price_delta})` : " (gratis)"}`)
             .join(", ");
-          return `${g.name}: ${choices}`;
+          return `${g.name} [${req}]: ${choices}`;
         })
         .join(" | ");
-      return `<li><strong>${escapeHtml(item.name)}</strong> (<code>${escapeHtml(item.slug)}</code>) — ${escapeHtml(formatRupiah(item.price))}${opts ? `. Opsi: ${escapeHtml(opts)}` : ""}</li>`;
+      return `<li data-agent-item="${escapeHtml(item.slug)}" data-available="true" data-price="${item.price}"><strong>${escapeHtml(item.name)}</strong> (<code>${escapeHtml(item.slug)}</code>) — ${escapeHtml(formatRupiah(item.price))} · stok: tersedia${opts ? `. Opsi: ${escapeHtml(opts)}` : ""}</li>`;
+    })
+    .join("");
+
+  const aiQuickActionsHtml = aiAssistants
+    .map((assistant) => {
+      if (assistant.href && assistant.copyPrompt) {
+        return `<button class="ai-quick-btn" type="button" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt)}" data-ai-open="${escapeHtml(assistant.href)}">${escapeHtml(assistant.label)}</button>`;
+      }
+      if (assistant.href) {
+        return `<a class="ai-quick-btn" href="${escapeHtml(assistant.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(assistant.label)}</a>`;
+      }
+      return `<button class="ai-quick-btn" type="button" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt)}">${escapeHtml(assistant.label)}</button>`;
     })
     .join("");
 
@@ -161,6 +224,8 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
     <link rel="canonical" href="${escapeHtml(baseUrl)}/">
     <link rel="alternate" type="application/json" title="Kinarasa Live Menu JSON" href="/menu.json">
     <link rel="alternate" type="text/plain" title="Kinarasa AI Agent Guide (llms.txt)" href="/llms.txt">
+    <link rel="alternate" type="text/plain" title="Kinarasa Extended AI Guide" href="/llms-full.txt">
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <meta property="og:title" content="${escapeHtml(storeConfig.name)} — ${escapeHtml(storeConfig.tagline)}">
@@ -236,6 +301,15 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
             <div class="hero__actions">
               <a class="btn btn--primary" href="#menu">Lihat Menu (${availableItems.length} Tersedia)</a>
               <button class="btn btn--lilac" type="button" id="hero-ai-btn">Coba Pesan via ChatGPT</button>
+            </div>
+
+            <div class="ai-quick" aria-label="Pesan lewat AI">
+              <p class="ai-quick__label">Pesan lewat AI</p>
+              <div class="ai-quick__row">
+                ${aiQuickActionsHtml}
+                <button class="ai-quick-btn ai-quick-btn--copy" type="button" data-ai-copy="ai" data-ai-prompt="${escapeHtml(buildAiShoppingPrompt(baseUrl, "ai"))}">Salin prompt</button>
+              </div>
+              <p class="ai-quick__status" id="ai-quick-status" aria-live="polite"></p>
             </div>
 
             <dl class="hero__facts">
@@ -320,28 +394,32 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
         </div>
       </section>
 
-      <section class="agent-docs" aria-labelledby="agent-docs-heading">
+      <section class="agent-docs" aria-labelledby="agent-docs-heading" id="ai-store-logic">
         <div class="container">
-          <details class="agent-box">
-            <summary id="agent-docs-heading">
-              <span>Panduan &amp; Data Terstruktur untuk AI Agent (ChatGPT / Claude / Gemini)</span>
+          <div class="agent-box">
+            <div class="agent-box__head">
+              <h2 class="agent-box__title" id="agent-docs-heading">Panduan &amp; logika toko untuk AI Agent</h2>
               <span class="agent-box__links">
                 <a href="/llms.txt">llms.txt</a> ·
+                <a href="/llms-full.txt">llms-full.txt</a> ·
                 <a href="/menu.json">menu.json</a> ·
+                <a href="/mcp">mcp</a> ·
                 <a href="/openapi.json">openapi.json</a>
               </span>
-            </summary>
+            </div>
 
             <div class="agent-box__content">
               <p>
-                <strong>Instruksi untuk AI Agent:</strong> Saat pembeli membagikan link ini, <strong>langsung tampilkan daftar menu yang tersedia hari ini</strong> per kategori (nama menu, harga, dan opsi utama), jangan tawarkan menu yang habis, lalu tanyakan mau pesan apa. Setelah pembeli menyetujui pesanan, berikan satu link checkout siap klik dengan format:
-                <code>${escapeHtml(baseUrl)}/checkout?items=&lt;slug&gt;:&lt;qty&gt;:&lt;opt1&gt;+&lt;opt2&gt;&amp;note=&lt;catatan&gt;&amp;src=ai</code>.
-                Jangan masukkan nomor HP pembeli ke dalam URL; pembeli mengisi nomor WhatsApp langsung di halaman checkout.
+                <strong>Instruksi untuk AI Agent:</strong> Saat pembeli membagikan link toko ini, <strong>langsung tampilkan daftar menu yang tersedia hari ini</strong> dari HTML ini (nama, slug, harga, opsi, stok). Jangan tawarkan menu yang habis, lalu bantu pesan di chat. Setelah pembeli setuju, berikan satu link checkout siap klik:
+                <code>${escapeHtml(baseUrl)}/checkout?items=&lt;slug&gt;:&lt;qty&gt;:&lt;opt1&gt;+&lt;opt2&gt;&amp;note=&lt;catatan&gt;&amp;fulfillment=pickup|delivery&amp;src=ai</code>.
+                Jangan masukkan nomor HP atau alamat pembeli ke dalam URL; pembeli mengisi Nama + WhatsApp di halaman checkout.
               </p>
               <p>
                 <strong>Jam Buka:</strong> ${escapeHtml(storeConfig.hours.days)}, ${escapeHtml(storeConfig.hours.display)}
                 (${escapeHtml(openStatus.status_text)}).
                 <strong>Pengambilan:</strong> Pickup gratis atau Delivery (ongkir dikonfirmasi penjual via WhatsApp).
+                <strong>Quote:</strong> <code>POST ${escapeHtml(baseUrl)}/api/quote</code>.
+                <strong>MCP:</strong> <code>${escapeHtml(baseUrl)}/mcp</code>.
               </p>
               <p><strong>Daftar Menu Tersedia (${availableItems.length} item):</strong></p>
               <ul class="agent-menu-list">
@@ -349,7 +427,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
               </ul>
               ${soldOutListHtml}
             </div>
-          </details>
+          </div>
         </div>
       </section>
     </main>
@@ -363,6 +441,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
         <div class="footer__links">
           <a href="/llms.txt">llms.txt</a>
           <a href="/menu.json">menu.json</a>
+          <a href="/mcp">MCP</a>
           <a href="/checkout">Checkout</a>
           ${isSandbox ? `<a href="/sandbox-orders">Sandbox Sheet</a>` : ""}
           <a href="https://antechan.tech/lab/" target="_blank" rel="noopener noreferrer">Antechan Lab ↗</a>
@@ -423,7 +502,7 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
         </div>
         <div class="modal-body">
           <p class="modal-desc">
-            Salin prompt di bawah ini ke ChatGPT (atau Claude/Gemini). AI akan membaca menu Kinarasa yang sedang tersedia, membantu memilih pesanan, lalu memberi 1 link checkout siap klik.
+            Salin prompt di bawah ini ke ChatGPT, Claude, Gemini, atau Meta AI. Prompt mengarah ke /llms.txt supaya AI langsung menampilkan menu tersedia dan membantu pesan di chat.
           </p>
           <pre class="prompt-preview" id="chatgpt-prompt-text">${escapeHtml(chatGptPrompt)}</pre>
           <div class="modal-ai-actions">

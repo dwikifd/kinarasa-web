@@ -452,6 +452,66 @@ select:focus-visible {
   margin-top: 1.5rem;
 }
 
+.ai-quick {
+  margin-top: 1.15rem;
+}
+
+.ai-quick__label {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.ai-quick__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ai-quick-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 58, 104, 0.16);
+  background-color: var(--pastel-lilac);
+  color: var(--lilac-ink);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ai-quick-btn--copy {
+  background-color: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--ink-muted);
+}
+
+.ai-quick__status {
+  min-height: 1.2em;
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .ai-quick-btn:hover {
+    background-color: var(--pastel-lilac-hover);
+  }
+  .ai-quick-btn--copy:hover {
+    color: var(--ink);
+    border-color: var(--ink-muted);
+  }
+}
+
 .hero__facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -778,15 +838,27 @@ select:focus-visible {
   padding: 1rem 1.25rem;
 }
 
+.agent-box__head,
 .agent-box summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  cursor: pointer;
   font-weight: 600;
   font-size: 0.9rem;
+  color: var(--lilac-ink);
+}
+
+.agent-box summary {
+  cursor: pointer;
+}
+
+.agent-box__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
   color: var(--lilac-ink);
 }
 
@@ -805,6 +877,10 @@ select:focus-visible {
   border-top: 1px solid rgba(74, 58, 104, 0.14);
   font-size: 0.85rem;
   color: var(--ink-muted);
+}
+
+.agent-box .agent-box__content:first-of-type {
+  margin-top: 0.85rem;
 }
 
 .agent-menu-list {

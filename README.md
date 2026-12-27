@@ -25,13 +25,16 @@ npm run dev
 ```
 
 Buka `http://127.0.0.1:8788`:
-- `/` — Halaman katalog soft pastel SSR (dengan tombol **Coba Pesan via ChatGPT**)
-- `/checkout` — Halaman checkout & konfirmasi QRIS + WA
+- `/` — Halaman katalog soft pastel SSR (dengan aksi **Pesan lewat AI**). `HEAD /` = 200. `Accept: text/markdown` atau `text/plain` mengembalikan panduan `/llms.txt`.
+- `/checkout` — Halaman checkout & konfirmasi QRIS + WA (`fulfillment=pickup|delivery`, banner jika `src` dari asisten AI)
 - `/sandbox-orders` — Simulasi lokal tab `Orders` Google Sheets (aktif otomatis jika `SHEETS_WEBHOOK_URL` belum diisi)
-- `/llms.txt` — Panduan & katalog live ramah AI agent
+- `/llms.txt` / `/llms-full.txt` — Panduan & katalog live ramah AI agent
 - `/menu.json` / `/api/menu?available=1` — JSON menu terstruktur
-- `/openapi.json` — Spesifikasi OpenAPI 3.1 (siap untuk Custom GPT Actions / Fase 2 MCP)
-- `/robots.txt` — Mengizinkan crawler AI (`ChatGPT-User`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`)
+- `POST /api/quote` — Validasi keranjang + `checkout_url` tanpa membuat pesanan
+- `GET /api/orders/:code` — Status pesanan tanpa nomor HP/alamat
+- `/mcp` — Remote MCP Streamable HTTP (`initialize`, `tools/list`, `tools/call`)
+- `/openapi.json` — Spesifikasi OpenAPI 3.1
+- `/robots.txt` / `/sitemap.xml` / `/.well-known/agent-card.json` — Discovery untuk crawler & AI fetcher
 
 Jalankan automated test:
 
@@ -63,4 +66,4 @@ Ikuti panduan lengkap di [`google-sheets/SETUP.md`](./google-sheets/SETUP.md) me
 
 - **QRIS Dinamis Otomatis:** `src/adapters/payment.js` + kolom `payment_method`, `payment_status`, `payment_ref` di Google Sheets siap menerima integrasi payment gateway & webhook.
 - **Otentikasi Reverse-OTP WhatsApp:** `src/adapters/session.js` + kolom `wa_verified` siap disisipkan challenge code WA Cloud API.
-- **Remote MCP Server / Multi-Seller:** `src/config/store.js` (`store_id`) dan `src/adapters/storage.js` terpisah dari UI sehingga mudah dibungkus menjadi 1 MCP Server multi-UMKM.
+- **Remote MCP Server / Multi-Seller:** endpoint `/mcp` sudah aktif untuk 1 toko (`get_menu`, `quote_cart`, `build_checkout_link`, `create_order`, `get_order_status`). `src/config/store.js` (`store_id`) dan `src/adapters/storage.js` tetap terpisah dari UI agar siap multi-UMKM.

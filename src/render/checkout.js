@@ -9,7 +9,18 @@
 
 import { formatRupiah, getStoreOpenStatus } from "../core/menu.js";
 import { parseCheckoutItemsParam, quoteOrder } from "../core/pricing.js";
+import { isAiCheckoutSource, normalizeCheckoutSource } from "../core/checkout-url.js";
 import { escapeHtml, safeJsonForScript } from "./escape.js";
+
+const AI_SOURCE_LABELS = {
+  ai: "AI Agent",
+  chatgpt: "ChatGPT",
+  claude: "Claude",
+  perplexity: "Perplexity",
+  gemini: "Gemini",
+  meta: "Meta AI",
+  mcp: "MCP",
+};
 
 export function renderCheckoutPage({ storeConfig, menuResult, searchParams, requestBaseUrl }) {
   const baseUrl = (requestBaseUrl || storeConfig.base_url).replace(/\/+$/, "");
@@ -19,7 +30,15 @@ export function renderCheckoutPage({ storeConfig, menuResult, searchParams, requ
 
   const rawItemsParam = searchParams.get("items") || "";
   const prefillNote = (searchParams.get("note") || "").trim().slice(0, 240);
-  const sourceParam = (searchParams.get("src") || (rawItemsParam ? "link" : "web")).trim();
+  const sourceParam = normalizeCheckoutSource(
+    searchParams.get("src") || (rawItemsParam ? "link" : "web"),
+    rawItemsParam ? "link" : "web"
+  );
+  const fulfillmentParam = String(searchParams.get("fulfillment") || "")
+    .trim()
+    .toLowerCase();
+  const initialFulfillment = fulfillmentParam === "delivery" ? "delivery" : "pickup";
+  const isAiSource = isAiCheckoutSource(sourceParam);
 
   const parsedFromUrl = parseCheckoutItemsParam(rawItemsParam);
   const initialQuote =
@@ -33,10 +52,14 @@ export function renderCheckoutPage({ storeConfig, menuResult, searchParams, requ
         </div>`
       : `<div class="notice notice--rose" id="checkout-warnings" role="alert" hidden></div>`;
 
-  const aiBannerHtml =
-    rawItemsParam && initialQuote && initialQuote.items.length > 0
+  const aiBannerHtml = isAiSource
+    ? `<div class="notice notice--lilac" id="ai-checkout-banner">
+        <strong>Keranjang disiapkan oleh ${escapeHtml(AI_SOURCE_LABELS[sourceParam] || "AI Agent")}.</strong>
+        Item, stok, dan total harga sudah divalidasi ulang. Kamu hanya perlu isi <strong>Nama</strong> + <strong>WhatsApp</strong>, lalu lanjut konfirmasi.
+      </div>`
+    : rawItemsParam && initialQuote && initialQuote.items.length > 0
       ? `<div class="notice notice--lilac">
-          <strong>Pesanan dimuat dari link (${escapeHtml(sourceParam === "ai" ? "AI Agent" : "Tautan Cepat")})</strong> —
+          <strong>Pesanan dimuat dari tautan cepat</strong> —
           seluruh item, stok tersedia, dan total harga sudah divalidasi ulang langsung dari katalog ${escapeHtml(storeConfig.name)}.
         </div>`
       : "";
@@ -182,14 +205,14 @@ export function renderCheckoutPage({ storeConfig, menuResult, searchParams, requ
                 <legend>Metode Pengambilan</legend>
                 <div class="choice-cards">
                   <label class="choice-card">
-                    <input type="radio" name="fulfillment" value="pickup" checked>
+                    <input type="radio" name="fulfillment" value="pickup"${initialFulfillment === "pickup" ? " checked" : ""}>
                     <span>
                       <strong>Ambil Sendiri (Pickup)</strong>
                       <small>Gratis ongkir · siap ~15–20 mnt</small>
                     </span>
                   </label>
                   <label class="choice-card">
-                    <input type="radio" name="fulfillment" value="delivery">
+                    <input type="radio" name="fulfillment" value="delivery"${initialFulfillment === "delivery" ? " checked" : ""}>
                     <span>
                       <strong>Delivery (Kurir / Ojol)</strong>
                       <small>Ongkir dikonfirmasi di WA</small>
@@ -314,6 +337,7 @@ export function renderCheckoutPage({ storeConfig, menuResult, searchParams, requ
       source: sourceParam,
       initialItems: initialQuote ? initialQuote.items : [],
       initialNote: prefillNote,
+      initialFulfillment,
       storageMode: storeConfig.integrations.storage_mode,
     })}</script>
     <script src="/app.js" defer></script>

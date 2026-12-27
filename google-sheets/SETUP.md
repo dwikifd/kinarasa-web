@@ -38,3 +38,5 @@ Masuk ke Cloudflare Dashboard → project Pages **`kinarasa-web`** → **Setting
 | `QRIS_IMAGE_URL` | `/assets/qris-kinarasa.jpg` *(setelah upload gambar QRIS asli ke `public/assets/`)* |
 
 Redeploy sekali → selesai! Setiap perubahan harga/checkbox stok di tab **`Menu`** akan otomatis terbaca oleh web & ChatGPT (maksimal jeda cache 30 detik), dan setiap pesanan pembeli langsung muncul sebagai baris baru di tab **`Orders`**.
+
+Jika kamu memperbarui `Code.gs` setelah deploy pertama (misalnya agar `GET /api/orders/:code` bisa membaca status pesanan), buat **New deployment** lagi atau kelola deployment yang ada, lalu pastikan `SHEETS_WEBHOOK_URL` tetap mengarah ke Web App terbaru.
