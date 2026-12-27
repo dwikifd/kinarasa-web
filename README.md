@@ -25,7 +25,7 @@ npm run dev
 ```
 
 Buka `http://127.0.0.1:8788`:
-- `/` — Halaman katalog soft pastel SSR (dengan aksi **Pesan lewat AI**). `HEAD /` = 200. `Accept: text/markdown` atau `text/plain` mengembalikan panduan `/llms.txt`.
+- `/` — Halaman katalog soft pastel SSR (dengan aksi **Pesan via AI**: pilih ChatGPT, Gemini, Muse, Claude, atau Perplexity, lalu buka aplikasinya atau salin prompt). `HEAD /` = 200. `Accept: text/markdown` atau `text/plain` mengembalikan panduan `/llms.txt`.
 - `/checkout` — Halaman checkout & konfirmasi QRIS + WA (`fulfillment=pickup|delivery`, banner jika `src` dari asisten AI)
 - `/sandbox-orders` — Simulasi lokal tab `Orders` Google Sheets (aktif otomatis jika `SHEETS_WEBHOOK_URL` belum diisi)
 - `/llms.txt` / `/llms-full.txt` — Panduan & katalog live ramah AI agent

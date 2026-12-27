@@ -18,7 +18,7 @@ const AI_SOURCE_LABELS = {
   claude: "Claude",
   perplexity: "Perplexity",
   gemini: "Gemini",
-  meta: "Meta AI",
+  meta: "Muse (Meta AI)",
   mcp: "MCP",
 };
 

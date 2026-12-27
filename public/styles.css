@@ -502,6 +502,73 @@ select:focus-visible {
   color: var(--ink-muted);
 }
 
+.ai-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0 0 0.85rem;
+}
+
+.ai-picker__option {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 58px;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.ai-picker__option strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.ai-picker__option span {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ai-picker__option.is-selected {
+  background-color: var(--pastel-lilac);
+  border-color: rgba(74, 58, 104, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(74, 58, 104, 0.12);
+  color: var(--lilac-ink);
+}
+
+.ai-picker__option.is-selected span {
+  color: var(--lilac-ink);
+}
+
+.ai-picker__note {
+  margin: -0.2rem 0 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background-color: var(--pastel-butter);
+  color: var(--caramel-ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+@media (hover: hover) {
+  .ai-picker__option:hover {
+    border-color: rgba(74, 58, 104, 0.28);
+    background-color: var(--surface-soft);
+  }
+  .ai-picker__option.is-selected:hover {
+    background-color: var(--pastel-lilac-hover);
+  }
+}
+
 @media (hover: hover) {
   .ai-quick-btn:hover {
     background-color: var(--pastel-lilac-hover);
@@ -1003,6 +1070,10 @@ select:focus-visible {
   box-shadow: var(--shadow-float);
 }
 
+.modal-card--ai {
+  max-width: 560px;
+}
+
 .modal-head {
   flex: none;
   display: flex;
@@ -1175,6 +1246,15 @@ select:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
+}
+
+.modal-foot--ai {
+  flex-wrap: wrap;
+}
+
+.modal-foot--ai .btn {
+  flex: 1 1 148px;
+  min-height: 46px;
 }
 
 .modal-hint {
@@ -1720,6 +1800,33 @@ select:focus-visible {
   .hero__visual {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;
+  }
+
+  .ai-quick-btn {
+    min-height: 40px;
+  }
+
+  .modal-backdrop {
+    padding: 0.7rem;
+    align-items: end;
+  }
+
+  .modal-card--ai {
+    max-height: min(92svh, 760px);
+    border-radius: 22px 22px 18px 18px;
+  }
+
+  .ai-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal-foot--ai {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modal-foot--ai .btn {
+    width: 100%;
   }
 }
 
