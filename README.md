@@ -5,10 +5,11 @@ PoC toko online UMKM **Kinarasa (Cwie Mie & Kopi)** yang dirancang agar bisa dib
 ## Alur Utama (End-to-End)
 
 1. **Belanja lewat ChatGPT / AI Agent:**
-   - Pembeli menempel link `https://kinarasa.antechan.tech` ke ChatGPT.
-   - Halaman utama (`/`) di-render penuh dari server (**SSR HTML + `JSON-LD` `schema.org/Menu`**), didukung **`/llms.txt`** dan **`/menu.json`**, sehingga AI langsung membaca hanya menu **`available: true`**, opsi gratis/berbayar, harga, dan jam buka (`10:00–21:00 WIB`).
-   - AI menghasilkan link checkout siap klik:
-     `/checkout?items=cwie-mie-original:1:pedas-mantap+pangsit-goreng,es-kopi-susu-kinarasa:1:less-sugar&note=kuah+pisah&src=ai`
+   - Pembeli memilih **Pesan via AI** lalu membuka aplikasi pilihannya atau menyalin prompt. AI membaca `/llms.txt` sekali untuk menampilkan menu yang tersedia, harga, pilihan per item, dan biaya tambahan.
+   - AI mengonfirmasi pesanan dan perkiraan subtotal dari data yang sama. Gunakan `POST /api/quote` atau MCP `quote_cart` hanya jika pembeli mengizinkan permintaan tambahan.
+   - Setelah pembeli setuju, AI memberikan satu link checkout dengan `src` sesuai prompt. Sertakan `note` hanya jika ada catatan untuk dapur. Nomor HP dan alamat diisi di halaman checkout.
+   - Contoh pesanan pickup dari ChatGPT (Rp61.000 pada menu contoh)
+     `/checkout?items=cwie-mie-bakso:1:pedas-sedang+kuah-pisah,cwie-mie-jamur:1:pedas-sedang+kuah-pisah,americano:1:iced+reguler+no-sugar&fulfillment=pickup&src=chatgpt`
 2. **Validasi Anti-Halusinasi & Sesi WhatsApp:**
    - Saat pembeli klik link tersebut (atau checkout dari katalog web langsung), server memvalidasi ulang setiap item, stok tersedia, dan total harga Rupiah.
    - Pembeli mengisi **Nama + Nomor HP/WA** (sebagai pembeda sesi), pilih **Pickup / Delivery** (*ongkir konfirmasi WA*), dan metode bayar manual (**QRIS Statis / Transfer Bank**).
