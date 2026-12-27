@@ -70,6 +70,56 @@ function jsonResponse_(payload) {
   );
 }
 
+function lookupOrder_(orderCode) {
+  var code = String(orderCode || "").trim();
+  if (!code) {
+    return jsonResponse_({ ok: false, error: "order_code wajib diisi." });
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(ORDERS_SHEET_NAME);
+  if (!sheet) {
+    return jsonResponse_({ ok: false, error: "Tab Orders belum dibuat." });
+  }
+
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) {
+    return jsonResponse_({ ok: false, error: "Order tidak ditemukan." });
+  }
+
+  var headers = values[0].map(function (h) {
+    return String(h || "").trim();
+  });
+
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    var obj = {};
+    for (var c = 0; c < headers.length; c++) {
+      if (headers[c]) obj[headers[c]] = row[c];
+    }
+    if (String(obj.order_code || "").trim() === code) {
+      return jsonResponse_({
+        ok: true,
+        order: {
+          order_code: String(obj.order_code || ""),
+          created_at: String(obj.created_at || ""),
+          status: String(obj.status || "Menunggu bayar"),
+          fulfillment: String(obj.fulfillment || ""),
+          fulfillment_label: String(obj.fulfillment || ""),
+          items_summary: String(obj.items_summary || ""),
+          note: String(obj.note || ""),
+          subtotal: Number(obj.subtotal || 0),
+          payment_method: String(obj.payment_method || "manual_qris"),
+          payment_status: String(obj.payment_status || "unpaid"),
+          source: String(obj.source || "web")
+        }
+      });
+    }
+  }
+
+  return jsonResponse_({ ok: false, error: "Order tidak ditemukan." });
+}
+
 /**
  * GET ?action=menu&secret=...
  * Mengembalikan seluruh baris menu dari tab `Menu` dalam format JSON.
@@ -84,6 +134,10 @@ function doGet(e) {
     var action = params.action || "menu";
     if (action === "ping") {
       return jsonResponse_({ ok: true, service: "kinarasa-sheets" });
+    }
+
+    if (action === "order") {
+      return lookupOrder_(params.code || params.order_code || "");
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();

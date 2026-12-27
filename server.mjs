@@ -56,7 +56,7 @@ async function updateSandboxOrderStatus(orderCode, status) {
   return target;
 }
 
-async function tryServeStatic(reqPath, res) {
+async function tryServeStatic(reqPath, res, headOnly = false) {
   const safePath = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, "");
   const fullPath = path.join(PUBLIC_DIR, safePath);
   if (!fullPath.startsWith(PUBLIC_DIR)) return false;
@@ -70,7 +70,7 @@ async function tryServeStatic(reqPath, res) {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
       "Cache-Control": "public, max-age=60",
     });
-    res.end(content);
+    res.end(headOnly ? undefined : content);
     return true;
   } catch {
     return false;
@@ -93,8 +93,21 @@ const server = http.createServer(async (req, res) => {
     const origin = `http://${req.headers.host || `${HOST}:${PORT}`}`;
     const url = new URL(req.url || "/", origin);
 
-    if (req.method === "GET" && /\.[a-z0-9]+$/i.test(url.pathname) && url.pathname !== "/llms.txt" && url.pathname !== "/menu.json" && url.pathname !== "/openapi.json" && url.pathname !== "/robots.txt") {
-      const served = await tryServeStatic(url.pathname, res);
+    const dynamicFilePaths = new Set([
+      "/llms.txt",
+      "/llms-full.txt",
+      "/menu.json",
+      "/openapi.json",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/.well-known/agent-card.json",
+    ]);
+    if (
+      (req.method === "GET" || req.method === "HEAD") &&
+      /\.[a-z0-9]+$/i.test(url.pathname) &&
+      !dynamicFilePaths.has(url.pathname)
+    ) {
+      const served = await tryServeStatic(url.pathname, res, req.method === "HEAD");
       if (served) return;
     }
 

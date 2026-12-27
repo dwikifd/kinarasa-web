@@ -137,6 +137,7 @@
     var copyPromptBtn = document.getElementById("copy-prompt-btn");
     var promptTextEl = document.getElementById("chatgpt-prompt-text");
     var copyPromptStatus = document.getElementById("copy-prompt-status");
+    var aiQuickStatus = document.getElementById("ai-quick-status");
 
     var activeModalItem = null;
     var activeModalQty = 1;
@@ -397,12 +398,31 @@
         copyText(promptTextEl.textContent || "", function (ok) {
           if (copyPromptStatus) {
             copyPromptStatus.textContent = ok
-              ? "Prompt tersalin! Tinggal tempel di ChatGPT, Claude, atau Gemini."
+              ? "Prompt tersalin! Tinggal tempel di ChatGPT, Claude, Gemini, atau Meta AI."
               : "Salin manual teks prompt di atas lalu tempel di ChatGPT.";
           }
         });
       });
     }
+
+    document.querySelectorAll("[data-ai-copy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var prompt = btn.getAttribute("data-ai-prompt") || "";
+        var openUrl = btn.getAttribute("data-ai-open") || "";
+        copyText(prompt, function (ok) {
+          if (aiQuickStatus) {
+            aiQuickStatus.textContent = ok
+              ? openUrl
+                ? "Prompt tersalin. Gemini sudah dibuka — tempel prompt lalu kirim."
+                : "Prompt tersalin. Tempel di ChatGPT, Claude, Gemini, Meta AI, atau asisten lainnya."
+              : "Salin manual prompt dari tombol ChatGPT, lalu tempel di asisten AI.";
+          }
+          if (openUrl) {
+            window.open(openUrl, "_blank", "noopener,noreferrer");
+          }
+        });
+      });
+    });
 
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
