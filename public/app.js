@@ -71,17 +71,36 @@
   }
 
   function copyText(text, onDone) {
+    function fallbackCopy() {
+      try {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "0";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        onDone(!!ok);
+      } catch (_) {
+        onDone(false);
+      }
+    }
+
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
         function () {
           onDone(true);
         },
         function () {
-          onDone(false);
+          fallbackCopy();
         }
       );
     } else {
-      onDone(false);
+      fallbackCopy();
     }
   }
 
@@ -138,6 +157,19 @@
     var promptTextEl = document.getElementById("chatgpt-prompt-text");
     var copyPromptStatus = document.getElementById("copy-prompt-status");
     var aiQuickStatus = document.getElementById("ai-quick-status");
+    var aiPicker = document.getElementById("ai-picker");
+    var aiPickerOptions = aiPicker
+      ? Array.prototype.slice.call(aiPicker.querySelectorAll("[data-ai-id]"))
+      : [];
+    var launchAiBtn = document.getElementById("launch-ai-btn");
+    var aiLaunchNote = document.getElementById("ai-launch-note");
+    var selectedAi = {
+      id: "chatgpt",
+      label: "ChatGPT",
+      href: launchAiBtn ? launchAiBtn.getAttribute("href") || "" : "",
+      prompt: promptTextEl ? promptTextEl.textContent || "" : "",
+      copyFirst: false,
+    };
 
     var activeModalItem = null;
     var activeModalQty = 1;
@@ -382,6 +414,49 @@
     function closeAiModal() {
       if (aiModal) aiModal.hidden = true;
     }
+
+    function readPickerOption(btn) {
+      return {
+        id: btn.getAttribute("data-ai-id") || "chatgpt",
+        label: btn.getAttribute("data-ai-label") || "ChatGPT",
+        href: btn.getAttribute("data-ai-href") || "",
+        prompt: btn.getAttribute("data-ai-prompt") || "",
+        copyFirst: btn.getAttribute("data-ai-copy-first") === "true",
+      };
+    }
+
+    function applySelectedAi(next) {
+      selectedAi = next;
+      if (promptTextEl) promptTextEl.textContent = next.prompt;
+      if (launchAiBtn) {
+        launchAiBtn.setAttribute("href", next.href);
+        launchAiBtn.textContent = "Buka di " + next.label;
+      }
+      if (aiLaunchNote) {
+        if (next.copyFirst) {
+          aiLaunchNote.hidden = false;
+          aiLaunchNote.textContent =
+            "Prompt akan disalin otomatis. Di " + next.label + ", tinggal tempel lalu kirim.";
+        } else {
+          aiLaunchNote.hidden = true;
+          aiLaunchNote.textContent = "";
+        }
+      }
+      if (copyPromptStatus) {
+        copyPromptStatus.innerHTML =
+          'Prompt mengarah ke <a href="/llms.txt">/llms.txt</a> supaya AI langsung menampilkan menu tersedia. Katalog juga ada di <a href="/menu.json">/menu.json</a>.';
+      }
+    }
+
+    function selectAiOption(btn) {
+      aiPickerOptions.forEach(function (other) {
+        var isAct = other === btn;
+        other.classList.toggle("is-selected", isAct);
+        other.setAttribute("aria-checked", isAct ? "true" : "false");
+      });
+      applySelectedAi(readPickerOption(btn));
+    }
+
     openAiBtns.forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (aiModal) aiModal.hidden = false;
@@ -393,34 +468,63 @@
         if (ev.target === aiModal) closeAiModal();
       });
     }
+
+    aiPickerOptions.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        selectAiOption(btn);
+      });
+    });
+
+    if (launchAiBtn) {
+      launchAiBtn.addEventListener("click", function () {
+        if (!selectedAi.copyFirst) return;
+        copyText(selectedAi.prompt || (promptTextEl ? promptTextEl.textContent || "" : ""), function (ok) {
+          if (copyPromptStatus) {
+            copyPromptStatus.textContent = ok
+              ? "Prompt tersalin! Tempel di " + selectedAi.label + " lalu kirim."
+              : "Salin manual teks prompt di atas, tempel di " + selectedAi.label + ", lalu kirim.";
+          }
+        });
+      });
+    }
+
     if (copyPromptBtn && promptTextEl) {
       copyPromptBtn.addEventListener("click", function () {
         copyText(promptTextEl.textContent || "", function (ok) {
           if (copyPromptStatus) {
             copyPromptStatus.textContent = ok
-              ? "Prompt tersalin! Tinggal tempel di ChatGPT, Claude, Gemini, atau Meta AI."
-              : "Salin manual teks prompt di atas lalu tempel di ChatGPT.";
+              ? "Prompt tersalin!"
+              : "Salin manual teks prompt di atas lalu tempel di aplikasi AI.";
+          }
+          if (ok && copyPromptBtn) {
+            copyPromptBtn.textContent = "Prompt tersalin!";
+            window.setTimeout(function () {
+              copyPromptBtn.textContent = "Salin Prompt";
+            }, 1800);
           }
         });
       });
     }
 
     document.querySelectorAll("[data-ai-copy]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", function (ev) {
         var prompt = btn.getAttribute("data-ai-prompt") || "";
         var openUrl = btn.getAttribute("data-ai-open") || "";
+        var isLink = btn.tagName === "A" && btn.getAttribute("href");
         copyText(prompt, function (ok) {
           if (aiQuickStatus) {
+            var label = (btn.textContent || "AI").trim();
             aiQuickStatus.textContent = ok
-              ? openUrl
-                ? "Prompt tersalin. Gemini sudah dibuka — tempel prompt lalu kirim."
-                : "Prompt tersalin. Tempel di ChatGPT, Claude, Gemini, Meta AI, atau asisten lainnya."
-              : "Salin manual prompt dari tombol ChatGPT, lalu tempel di asisten AI.";
-          }
-          if (openUrl) {
-            window.open(openUrl, "_blank", "noopener,noreferrer");
+              ? openUrl || isLink
+                ? "Prompt tersalin. " + label + " sudah dibuka — tempel prompt lalu kirim."
+                : "Prompt tersalin. Tempel di ChatGPT, Gemini, Muse, Claude, Perplexity, atau asisten lainnya."
+              : "Salin manual prompt dari tombol Salin prompt, lalu tempel di asisten AI.";
           }
         });
+        if (openUrl && !isLink) {
+          ev.preventDefault();
+          window.open(openUrl, "_blank", "noopener,noreferrer");
+        }
       });
     });
 

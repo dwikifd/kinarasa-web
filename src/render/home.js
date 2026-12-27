@@ -88,29 +88,41 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
       id: "chatgpt",
       label: "ChatGPT",
       href: `https://chatgpt.com/?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "chatgpt"))}`,
-    },
-    {
-      id: "claude",
-      label: "Claude",
-      href: `https://claude.ai/new?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "claude"))}`,
-    },
-    {
-      id: "perplexity",
-      label: "Perplexity",
-      href: `https://www.perplexity.ai/search?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "perplexity"))}`,
+      prompt: buildAiShoppingPrompt(baseUrl, "chatgpt"),
+      copyFirst: false,
     },
     {
       id: "gemini",
       label: "Gemini",
       href: "https://gemini.google.com/app",
+      prompt: buildAiShoppingPrompt(baseUrl, "gemini"),
+      copyFirst: true,
       copyPrompt: buildAiShoppingPrompt(baseUrl, "gemini"),
     },
     {
       id: "meta",
-      label: "Meta AI",
+      label: "Muse (Meta AI)",
+      href: "https://www.meta.ai/",
+      prompt: buildAiShoppingPrompt(baseUrl, "meta"),
+      copyFirst: true,
       copyPrompt: buildAiShoppingPrompt(baseUrl, "meta"),
     },
+    {
+      id: "claude",
+      label: "Claude",
+      href: `https://claude.ai/new?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "claude"))}`,
+      prompt: buildAiShoppingPrompt(baseUrl, "claude"),
+      copyFirst: false,
+    },
+    {
+      id: "perplexity",
+      label: "Perplexity",
+      href: `https://www.perplexity.ai/search?q=${encodeURIComponent(buildAiShoppingPrompt(baseUrl, "perplexity"))}`,
+      prompt: buildAiShoppingPrompt(baseUrl, "perplexity"),
+      copyFirst: false,
+    },
   ];
+  const defaultAssistant = aiAssistants[0];
 
   const cardsHtml = menuItems
     .map((item) => {
@@ -188,13 +200,33 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
 
   const aiQuickActionsHtml = aiAssistants
     .map((assistant) => {
-      if (assistant.href && assistant.copyPrompt) {
-        return `<button class="ai-quick-btn" type="button" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt)}" data-ai-open="${escapeHtml(assistant.href)}">${escapeHtml(assistant.label)}</button>`;
+      if (assistant.href && assistant.copyFirst) {
+        return `<a class="ai-quick-btn" href="${escapeHtml(assistant.href)}" target="_blank" rel="noopener noreferrer" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt || assistant.prompt)}" data-ai-open="${escapeHtml(assistant.href)}">${escapeHtml(assistant.label)}</a>`;
       }
       if (assistant.href) {
         return `<a class="ai-quick-btn" href="${escapeHtml(assistant.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(assistant.label)}</a>`;
       }
-      return `<button class="ai-quick-btn" type="button" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt)}">${escapeHtml(assistant.label)}</button>`;
+      return `<button class="ai-quick-btn" type="button" data-ai-copy="${escapeHtml(assistant.id)}" data-ai-prompt="${escapeHtml(assistant.copyPrompt || assistant.prompt)}">${escapeHtml(assistant.label)}</button>`;
+    })
+    .join("");
+
+  const aiPickerHtml = aiAssistants
+    .map((assistant, idx) => {
+      const selected = idx === 0;
+      return `<button
+              class="ai-picker__option${selected ? " is-selected" : ""}"
+              type="button"
+              role="radio"
+              aria-checked="${selected ? "true" : "false"}"
+              data-ai-id="${escapeHtml(assistant.id)}"
+              data-ai-label="${escapeHtml(assistant.label)}"
+              data-ai-href="${escapeHtml(assistant.href)}"
+              data-ai-prompt="${escapeHtml(assistant.prompt)}"
+              data-ai-copy-first="${assistant.copyFirst ? "true" : "false"}"
+            >
+              <strong>${escapeHtml(assistant.label)}</strong>
+              <span>${assistant.copyFirst ? "Salin otomatis, lalu tempel" : "Prompt terisi otomatis"}</span>
+            </button>`;
     })
     .join("");
 
@@ -295,12 +327,12 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
             </h1>
 
             <p class="hero__lead">
-              Pilih menu langsung di bawah, atau tempel link <code>${escapeHtml(baseUrl.replace(/^https?:\/\//, ""))}</code> ke ChatGPT supaya langsung tampil daftar menu tersedia hari ini dan bisa pesan lewat chat.
+              Pilih menu langsung di bawah, atau buka ChatGPT, Gemini, Muse, Claude, atau Perplexity supaya AI langsung tampilkan daftar menu tersedia hari ini dan bantu pesan lewat chat.
             </p>
 
             <div class="hero__actions">
               <a class="btn btn--primary" href="#menu">Lihat Menu (${availableItems.length} Tersedia)</a>
-              <button class="btn btn--lilac" type="button" id="hero-ai-btn">Coba Pesan via ChatGPT</button>
+              <button class="btn btn--lilac" type="button" id="hero-ai-btn">Pesan via AI</button>
             </div>
 
             <div class="ai-quick" aria-label="Pesan lewat AI">
@@ -490,30 +522,45 @@ export function renderHomePage({ storeConfig, menuResult, requestBaseUrl }) {
       </div>
     </div>
 
-    <!-- ChatGPT Helper Modal -->
+    <!-- AI Picker Modal -->
     <div class="modal-backdrop" id="ai-modal" hidden>
       <div class="modal-card modal-card--ai" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
         <div class="modal-head">
           <div>
             <p class="eyebrow">PENGALAMAN BELANJA VIA AI</p>
-            <h3 class="modal-title" id="ai-modal-title">Pesan Kinarasa lewat ChatGPT</h3>
+            <h3 class="modal-title" id="ai-modal-title">Pesan Kinarasa lewat AI</h3>
           </div>
           <button class="icon-close" type="button" id="close-ai-modal" aria-label="Tutup">×</button>
         </div>
         <div class="modal-body">
           <p class="modal-desc">
-            Salin prompt di bawah ini ke ChatGPT, Claude, Gemini, atau Meta AI. Prompt mengarah ke /llms.txt supaya AI langsung menampilkan menu tersedia dan membantu pesan di chat.
+            Pilih aplikasi AI favoritmu. ChatGPT, Claude, dan Perplexity langsung terbuka dengan prompt terisi. Gemini dan Muse menyalin prompt otomatis — tinggal tempel lalu kirim. Kamu juga bisa menyalin prompt secara manual.
+          </p>
+          <div class="ai-picker" id="ai-picker" role="radiogroup" aria-label="Pilih aplikasi AI">
+            ${aiPickerHtml}
+          </div>
+          <p class="ai-picker__note" id="ai-launch-note" hidden>
+            Prompt akan disalin otomatis. Tinggal tempel di aplikasi AI lalu kirim.
           </p>
           <pre class="prompt-preview" id="chatgpt-prompt-text">${escapeHtml(chatGptPrompt)}</pre>
           <div class="modal-ai-actions">
-            <button class="btn btn--primary" type="button" id="copy-prompt-btn">Salin Prompt ChatGPT</button>
             <a class="btn btn--soft" href="/checkout?items=cwie-mie-original:1:pedas-mantap+pangsit-goreng,es-kopi-susu-kinarasa:1:less-sugar&note=kuah+pisah&src=ai">
-              Simulasikan Link dari ChatGPT →
+              Simulasikan Link dari AI →
             </a>
           </div>
           <p class="modal-hint" id="copy-prompt-status" aria-live="polite">
-            Info untuk pengembang/AI: katalog tersedia juga di <a href="/llms.txt">/llms.txt</a> dan <a href="/menu.json">/menu.json</a>.
+            Prompt mengarah ke <a href="/llms.txt">/llms.txt</a> supaya AI langsung menampilkan menu tersedia. Katalog juga ada di <a href="/menu.json">/menu.json</a>.
           </p>
+        </div>
+        <div class="modal-foot modal-foot--ai">
+          <a
+            class="btn btn--primary"
+            id="launch-ai-btn"
+            href="${escapeHtml(defaultAssistant.href)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Buka di ChatGPT</a>
+          <button class="btn btn--soft" type="button" id="copy-prompt-btn">Salin Prompt</button>
         </div>
       </div>
     </div>

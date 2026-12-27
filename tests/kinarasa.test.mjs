@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { readFile } from "node:fs/promises";
+
 import { SAMPLE_MENU } from "../src/data/sample-menu.js";
 import { normalizeMenuList } from "../src/core/menu.js";
+import { buildAiShoppingPrompt } from "../src/core/checkout-url.js";
 import {
   parseCheckoutItemsParam,
   serializeCheckoutItemsParam,
@@ -141,6 +144,52 @@ test("SSR /, /llms.txt, /menu.json, /robots.txt, /openapi.json expose live avail
   assert.ok(homeHtml.includes("cwie-mie-original"));
   assert.ok(homeHtml.includes("pedas-mantap"));
   assert.ok(!homeHtml.toLowerCase().includes("budget"));
+
+  // AI picker modal + homepage quick actions
+  const chatgptPrompt = buildAiShoppingPrompt("https://kinarasa.antechan.tech", "chatgpt");
+  const geminiPrompt = buildAiShoppingPrompt("https://kinarasa.antechan.tech", "gemini");
+  const metaPrompt = buildAiShoppingPrompt("https://kinarasa.antechan.tech", "meta");
+  const claudePrompt = buildAiShoppingPrompt("https://kinarasa.antechan.tech", "claude");
+  const perplexityPrompt = buildAiShoppingPrompt("https://kinarasa.antechan.tech", "perplexity");
+  assert.ok(homeHtml.includes('id="open-ai-modal"'));
+  assert.ok(homeHtml.includes('id="hero-ai-btn"'));
+  assert.match(homeHtml, /id="hero-ai-btn"[^>]*>Pesan via AI</);
+  assert.ok(!homeHtml.includes("Coba Pesan via ChatGPT"));
+  assert.ok(homeHtml.includes('id="ai-picker"'));
+  assert.ok(homeHtml.includes('data-ai-id="chatgpt"'));
+  assert.ok(homeHtml.includes('data-ai-id="gemini"'));
+  assert.ok(homeHtml.includes('data-ai-id="meta"'));
+  assert.ok(homeHtml.includes('data-ai-id="claude"'));
+  assert.ok(homeHtml.includes('data-ai-id="perplexity"'));
+  assert.ok(homeHtml.includes("ChatGPT"));
+  assert.ok(homeHtml.includes("Gemini"));
+  assert.ok(homeHtml.includes("Muse (Meta AI)"));
+  assert.ok(homeHtml.includes("Claude"));
+  assert.ok(homeHtml.includes("Perplexity"));
+  assert.ok(homeHtml.includes(`https://chatgpt.com/?q=${encodeURIComponent(chatgptPrompt)}`));
+  assert.ok(homeHtml.includes("https://gemini.google.com/app"));
+  assert.ok(homeHtml.includes("https://www.meta.ai/"));
+  assert.ok(homeHtml.includes(`https://claude.ai/new?q=${encodeURIComponent(claudePrompt)}`));
+  assert.ok(homeHtml.includes(`https://www.perplexity.ai/search?q=${encodeURIComponent(perplexityPrompt)}`));
+  assert.ok(homeHtml.includes("src=chatgpt"));
+  assert.ok(homeHtml.includes(geminiPrompt));
+  assert.ok(homeHtml.includes(metaPrompt));
+  assert.ok(homeHtml.includes(claudePrompt));
+  assert.ok(homeHtml.includes(perplexityPrompt));
+  assert.ok(homeHtml.includes('id="launch-ai-btn"'));
+  assert.ok(homeHtml.includes("Buka di ChatGPT"));
+  assert.ok(homeHtml.includes('id="copy-prompt-btn"'));
+  assert.ok(homeHtml.includes("Salin Prompt"));
+  assert.ok(homeHtml.includes("Salin prompt"));
+  assert.ok(homeHtml.includes('data-ai-copy="meta"'));
+  assert.ok(homeHtml.includes('data-ai-open="https://www.meta.ai/"'));
+  assert.ok(homeHtml.includes("Simulasikan Link dari AI"));
+
+  const appJs = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.ok(appJs.includes("data-ai-id"));
+  assert.ok(appJs.includes("Buka di "));
+  assert.ok(appJs.includes("Prompt tersalin!"));
+  assert.ok(appJs.includes("launch-ai-btn"));
 
   // llms.txt
   const llmsRes = await handleRequest(new Request("https://kinarasa.antechan.tech/llms.txt"));
